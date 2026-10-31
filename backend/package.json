@@ -1,0 +1,17 @@
+{
+  "name": "greenlabops-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Operational API for the GreenLabOps local control plane",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "mongodb": "^6.20.0"
+  }
+}

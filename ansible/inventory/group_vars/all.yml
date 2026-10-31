@@ -1,0 +1,3 @@
+greenlabops_root: /opt/greenlabops
+lab_health_service: greenlab-health
+puppet_manifest: /opt/greenlabops/puppet/manifests/site.pp

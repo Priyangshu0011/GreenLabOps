@@ -1,0 +1,48 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+.local/
+
+# Documentation and generated academic evidence are intentionally not published.
+/docs/
+/evidence/
+*.md
+*.pdf
+*.doc
+*.docx
+*.odt
+*.pptx
+*.xlsx
+
+# Terraform state and local working data
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Runtime/generated files
+/package-lock.json
+ansible/inventory/generated*
+nagios/conf/generated-nodes.cfg
+evidence/**/actual-*
+node_modules/
+dist/
+coverage/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

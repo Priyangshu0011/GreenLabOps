@@ -1,0 +1,138 @@
+services:
+  mongodb:
+    image: mongo:8.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?Copy .env.example to .env first}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Copy .env.example to .env first}
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - control-plane
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mongosh --quiet --username "$$MONGO_INITDB_ROOT_USERNAME" --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand('ping').ok" | grep -q 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      API_PORT: 5000
+      NODE_ENV: ${NODE_ENV:-development}
+      LAB_NODE_NAMES: ${LAB_NODE_NAMES:-lab-node-01,lab-node-02}
+      AUTOMATION_URL: http://automation:9000
+      MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:?Copy .env.example to .env first}:${MONGO_INITDB_ROOT_PASSWORD:?Copy .env.example to .env first}@mongodb:27017/greenlabops?authSource=admin
+    ports:
+      - "127.0.0.1:${API_PORT:-5000}:5000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      automation:
+        condition: service_started
+    networks:
+      - control-plane
+      - api-access
+      - monitoring-access
+      - lab
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5000/readyz').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - api-access
+
+  terraform:
+    image: hashicorp/terraform:1.10.5
+    profiles: ["tools"]
+    working_dir: /workspace/terraform
+    volumes:
+      - .:/workspace
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      TF_IN_AUTOMATION: "1"
+      TF_VAR_ssh_public_key_path: /workspace/.local/ssh/id_ed25519.pub
+
+  ansible:
+    build:
+      context: ./ansible
+    profiles: ["tools"]
+    working_dir: /workspace/ansible
+    volumes:
+      - .:/workspace
+      - ./.local/ssh/id_ed25519:/run/secrets/lab_id_ed25519:ro
+    networks:
+      - lab
+    environment:
+      ANSIBLE_CONFIG: /workspace/ansible/ansible.cfg
+
+  automation:
+    build:
+      context: ./ansible
+    restart: unless-stopped
+    working_dir: /workspace/ansible
+    volumes:
+      - .:/workspace
+      - ./.local/ssh/id_ed25519:/run/secrets/lab_id_ed25519:ro
+    environment:
+      ANSIBLE_CONFIG: /workspace/ansible/ansible.cfg
+      LAB_NODE_NAMES: ${LAB_NODE_NAMES:-lab-node-01,lab-node-02}
+    entrypoint: ["python", "/workspace/ansible/controller.py"]
+    networks:
+      - lab
+      - monitoring-access
+
+  nagios:
+    build:
+      context: ./nagios
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    environment:
+      NAGIOSADMIN_USER: ${NAGIOSADMIN_USER:-nagiosadmin}
+      NAGIOSADMIN_PASS: ${NAGIOSADMIN_PASS:-greenlabops-local-only-change-me}
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./nagios/conf/objects/greenlabops.cfg:/opt/nagios/etc/conf.d/greenlabops.cfg:ro
+      - ./nagios/conf/generated-nodes.cfg:/opt/nagios/etc/conf.d/zz-greenlabops-nodes.cfg:ro
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - api-access
+      - monitoring-access
+      - lab
+
+networks:
+  control-plane:
+    internal: true
+  api-access:
+  monitoring-access:
+    internal: true
+  lab:
+    name: ${LAB_NETWORK_NAME:-greenlabops_lab_dev}
+    external: true
+
+volumes:
+  mongodb_data:

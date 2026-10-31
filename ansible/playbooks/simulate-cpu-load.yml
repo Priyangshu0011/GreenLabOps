@@ -1,0 +1,22 @@
+- name: Start the bounded CPU demonstration workload
+  hosts: lab_nodes
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Start the workload, which exits automatically after 45 seconds
+      ansible.builtin.service:
+        name: greenlab-workload
+        state: started
+      tags: [failure, workload]
+
+    - name: Capture CPU metrics while the workload is active
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8080/metrics"
+        status_code: 200
+      register: load_metrics
+      tags: [failure, verify]
+
+    - name: Report the measured CPU utilization
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} CPU={{ load_metrics.json.cpu_percent }}%"
+      tags: [failure, verify]

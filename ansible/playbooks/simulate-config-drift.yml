@@ -1,0 +1,20 @@
+- name: Introduce a controlled Puppet configuration drift
+  hosts: lab_nodes
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Set the managed debug flag to an incorrect value
+      ansible.builtin.lineinfile:
+        path: /etc/greenlabops/lab.conf
+        regexp: "^debug="
+        line: "debug=true"
+      tags: [failure, drift]
+
+    - name: Verify the metrics endpoint detects the drift
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8080/metrics"
+        return_content: true
+        status_code: 200
+      register: drift_metrics
+      failed_when: drift_metrics.json.configuration_compliant
+      tags: [failure, verify]

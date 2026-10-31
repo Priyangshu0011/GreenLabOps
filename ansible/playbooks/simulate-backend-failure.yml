@@ -1,0 +1,10 @@
+- name: Inject a bounded lab health-service failure
+  hosts: lab_nodes
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Stop the monitored health endpoint
+      ansible.builtin.service:
+        name: greenlab-health
+        state: stopped
+      tags: [failure, service]

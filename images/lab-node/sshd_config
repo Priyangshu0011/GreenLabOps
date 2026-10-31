@@ -1,0 +1,14 @@
+Port 22
+AddressFamily any
+ListenAddress 0.0.0.0
+PermitRootLogin prohibit-password
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM no
+AuthorizedKeysFile .ssh/authorized_keys
+X11Forwarding no
+AllowTcpForwarding no
+GatewayPorts no
+PrintMotd no
+Subsystem sftp /usr/lib/openssh/sftp-server

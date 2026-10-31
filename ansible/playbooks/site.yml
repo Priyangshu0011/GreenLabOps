@@ -1,0 +1,7 @@
+- name: Configure lab nodes and enforce Puppet baseline
+  hosts: lab_nodes
+  gather_facts: true
+  become: true
+  roles:
+    - role: lab-node
+      tags: [baseline, puppet]

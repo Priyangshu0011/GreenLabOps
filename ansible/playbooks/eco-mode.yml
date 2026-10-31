@@ -1,0 +1,39 @@
+- name: Apply conservative GreenLabOps node configuration
+  hosts: lab_nodes
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Stop the bounded CPU demonstration workload
+      ansible.builtin.service:
+        name: greenlab-workload
+        state: stopped
+      tags: [eco, workload]
+
+    - name: Enforce the Puppet baseline and inactive workload state
+      ansible.builtin.command:
+        argv:
+          - /opt/puppetlabs/bin/puppet
+          - apply
+          - --modulepath=/opt/greenlabops/puppet/modules
+          - "{{ puppet_manifest }}"
+          - --detailed-exitcodes
+      register: puppet_result
+      changed_when: puppet_result.rc == 2
+      failed_when: puppet_result.rc not in [0, 2]
+      tags: [eco, puppet]
+
+    - name: Read post-optimization node measurements
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8080/metrics"
+        status_code: 200
+      register: optimized_metrics
+      tags: [eco, verify]
+
+    - name: Report measured post-optimization resource use
+      ansible.builtin.debug:
+        msg:
+          node: "{{ inventory_hostname }}"
+          cpu_percent: "{{ optimized_metrics.json.cpu_percent }}"
+          memory_percent: "{{ optimized_metrics.json.memory_percent }}"
+          disk_percent: "{{ optimized_metrics.json.disk_percent }}"
+      tags: [eco, verify]

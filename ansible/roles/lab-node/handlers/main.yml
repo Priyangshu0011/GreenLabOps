@@ -1,0 +1,4 @@
+- name: Restart health endpoint
+  ansible.builtin.service:
+    name: "{{ lab_health_service }}"
+    state: restarted

@@ -1,0 +1,20 @@
+- name: Restore the lab health service
+  hosts: lab_nodes
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Restart the monitored health endpoint
+      ansible.builtin.service:
+        name: "{{ lab_health_service }}"
+        state: restarted
+      tags: [remediation, service]
+
+    - name: Verify the node health endpoint responds
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8080/health"
+        status_code: 200
+      register: health_check
+      retries: 5
+      delay: 2
+      until: health_check.status == 200
+      tags: [remediation, verify]
